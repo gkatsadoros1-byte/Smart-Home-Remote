@@ -1,0 +1,212 @@
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161b22">
+<title>Smart Home Remote</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.4/dist/mqtt.min.js"></script>
+<style>
+* { box-sizing: border-box; }
+body {
+  background: #101318;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  margin: 0;
+  padding: 18px;
+}
+.remote {
+  max-width: 380px;
+  margin: auto;
+}
+h1 { font-size: 25px; margin: 12px; }
+#status {
+  color: #ffb74d;
+  margin: 15px;
+}
+button {
+  background: #303844;
+  color: white;
+  border: 1px solid #485363;
+  border-radius: 14px;
+  font-size: 19px;
+  min-height: 58px;
+  width: 100%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:active { background: #1976d2; }
+button:disabled { opacity: .4; }
+.power {
+  background: #b91c1c;
+  width: 55%;
+  margin: 12px auto;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 12px 0;
+}
+.arrows {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 22px 0;
+}
+input {
+  width: 100%;
+  padding: 14px;
+  margin: 7px 0;
+  border-radius: 8px;
+  font-size: 16px;
+}
+details {
+  margin-top: 20px;
+  padding: 12px;
+  background: #202630;
+  border-radius: 12px;
+}
+summary { cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="remote">
+<h1>SMART HOME</h1>
+<div>TV REMOTE</div>
+<div id="status">Αποσυνδεδεμένο</div>
+
+<button class="power" data-cmd="power">⏻ POWER</button>
+
+<div class="grid">
+<button data-cmd="volup">VOL +</button>
+<button data-cmd="chup">CH +</button>
+<button data-cmd="voldown">VOL −</button>
+<button data-cmd="chdown">CH −</button>
+<button data-cmd="mute">MUTE</button>
+<button data-cmd="source">SOURCE</button>
+</div>
+
+<div class="arrows">
+<span></span>
+<button data-cmd="up">▲</button>
+<span></span>
+<button data-cmd="left">◀</button>
+<button data-cmd="ok">OK</button>
+<button data-cmd="right">▶</button>
+<span></span>
+<button data-cmd="down">▼</button>
+<span></span>
+</div>
+
+<div class="grid">
+<button data-cmd="sleep">SLEEP</button>
+<button data-cmd="exit">EXIT</button>
+</div>
+
+<details id="settings" open>
+<summary>⚙ Ρυθμίσεις σύνδεσης</summary>
+<input id="host" placeholder="Broker Address">
+<input id="user" placeholder="Username">
+<input id="pass" type="password"
+       placeholder="MQTT Password">
+<label>
+<input type="checkbox" id="remember"
+       style="width:auto">
+Αποθήκευση κωδικού στη συσκευή
+</label>
+<button onclick="connectRemote()">Σύνδεση</button>
+</details>
+</div>
+
+<script>
+let client;
+const el = id => document.getElementById(id);
+const buttons = document.querySelectorAll("[data-cmd]");
+
+function status(text, connected) {
+  el("status").textContent = text;
+  el("status").style.color =
+    connected ? "#4ade80" : "#ffb74d";
+  buttons.forEach(b => b.disabled = !connected);
+}
+
+el("host").value = localStorage.getItem("tv_host") || "";
+el("user").value = localStorage.getItem("tv_user") || "";
+el("pass").value = localStorage.getItem("tv_pass") || "";
+el("remember").checked = !!el("pass").value;
+
+function connectRemote() {
+  const host = el("host").value.trim();
+  const user = el("user").value.trim();
+  const pass = el("pass").value;
+
+  if (!host || !user || !pass) {
+    status("Συμπλήρωσε τα στοιχεία", false);
+    return;
+  }
+
+  if (client) client.end(true);
+
+  localStorage.setItem("tv_host", host);
+  localStorage.setItem("tv_user", user);
+
+  if (el("remember").checked) {
+    localStorage.setItem("tv_pass", pass);
+  } else {
+    localStorage.removeItem("tv_pass");
+  }
+
+  status("Σύνδεση...", false);
+
+  client = mqtt.connect("wss://" + host + ":8084/mqtt", {
+    username: user,
+    password: pass,
+    clientId: "phone_" + Math.random().toString(16).slice(2),
+    keepalive: 30,
+    clean: true,
+    reconnectPeriod: 3000,
+    connectTimeout: 15000,
+    queueQoSZero: false
+  });
+
+  client.on("connect", () => {
+    status("● Συνδεδεμένο στο Cloud", true);
+    el("settings").open = false;
+  });
+
+  client.on("reconnect", () =>
+    status("Επανασύνδεση...", false));
+
+  client.on("offline", () =>
+    status("Εκτός σύνδεσης", false));
+
+  client.on("close", () =>
+    status("Αποσυνδεδεμένο", false));
+
+  client.on("error", () =>
+    status("Σφάλμα σύνδεσης", false));
+}
+
+buttons.forEach(button => {
+  button.onclick = () => {
+    if (client && client.connected) {
+      client.publish(
+        "smarthome/tv/command",
+        button.dataset.cmd,
+        {qos: 0, retain: false}
+      );
+    }
+  };
+});
+
+status("Αποσυνδεδεμένο", false);
+
+if (el("host").value && el("user").value && el("pass").value) {
+  connectRemote();
+}
+</script>
+</body>
+</html>
