@@ -82,7 +82,7 @@ summary { cursor: pointer; }
 </style>
 </head>
 <body>
-<div class="remote" id="home"><h1>SMART HOME</h1><div class="home-grid"><button style="background:#163b65" onclick="showTV()"><svg viewBox="0 0 48 48" fill="none" stroke="#7dd3fc" stroke-width="3"><rect x="4" y="7" width="40" height="28" rx="4"/><path d="M24 35v7m-12 0h24"/></svg>Τηλεόραση</button><a style="background:#145b56" href="intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.gree.ewpesmart;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.gree.ewpesmart;end"><svg viewBox="0 0 48 48" fill="none" stroke="#99f6e4" stroke-width="3" stroke-linecap="round"><rect x="3" y="5" width="42" height="22" rx="5"/><path d="M10 20h28M13 32v9m11-9v12m11-12v9"/></svg>Κλιματιστικό<small>Toyotomi</small></a></div><p style="font-size:13px;color:#aab5c4">Αν δεν ανοίξει το Toyotomi, <a style="color:#99f6e4" href="https://play.google.com/store/apps/details?id=com.gree.ewpesmart">άνοιξε το Ewpe Smart μέσω Google Play</a>.</p></div>
+<div class="remote" id="home"><h1>SMART HOME</h1><div class="home-grid"><button style="background:#163b65" onclick="showTV()"><svg viewBox="0 0 48 48" fill="none" stroke="#7dd3fc" stroke-width="3"><rect x="4" y="7" width="40" height="28" rx="4"/><path d="M24 35v7m-12 0h24"/></svg>Τηλεόραση</button><a style="background:#145b56" href="intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.gree.ewpesmart;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.gree.ewpesmart;end"><svg viewBox="0 0 48 48" fill="none" stroke="#99f6e4" stroke-width="3" stroke-linecap="round"><rect x="3" y="5" width="42" height="22" rx="5"/><path d="M10 20h28M13 32v9m11-9v12m11-12v9"/></svg>Κλιματιστικό<small>Toyotomi</small></a><button style="background:#735022" onclick="showSomfy()">☀ Τέντα<small>Somfy</small></button></div><p style="font-size:13px;color:#aab5c4">Αν δεν ανοίξει το Toyotomi, <a style="color:#99f6e4" href="https://play.google.com/store/apps/details?id=com.gree.ewpesmart">άνοιξε το Ewpe Smart μέσω Google Play</a>.</p></div>
 <div class="remote" id="tv" hidden><button class="back" onclick="showHome()">← Smart Home</button>
 <h1>SMART HOME</h1>
 <div>TV REMOTE</div>
@@ -116,7 +116,7 @@ summary { cursor: pointer; }
 <button data-cmd="exit">EXIT</button>
 </div>
 
-<details id="settings" open>
+</div><div class="remote" id="somfy" hidden><button class="back" onclick="showHome()">← Smart Home</button><h1>Τέντα Somfy</h1><p id="somfyStatus">Αποσυνδεδεμένο</p><div style="display:grid;gap:14px"><button data-awning="deploy">Άνοιγμα</button><button data-awning="stop" style="background:#b91c1c">STOP</button><button data-awning="undeploy">Κλείσιμο</button></div><p style="font-size:13px">Χειρισμός μόνο όταν η κίνηση είναι ασφαλής. Δεν εμφανίζεται η πραγματική θέση της τέντας.</p></div><div class="remote" id="connection" hidden><details id="settings" open>
 <summary>⚙ Ρυθμίσεις σύνδεσης</summary>
 <input id="host" placeholder="Broker Address">
 <input id="user" placeholder="Username">
@@ -132,22 +132,27 @@ summary { cursor: pointer; }
 </div>
 
 <script>
-function showTV(){document.getElementById("home").hidden=true;document.getElementById("tv").hidden=false;}
-function showHome(){document.getElementById("tv").hidden=true;document.getElementById("home").hidden=false;}
+function showPanel(panel){["home","tv","somfy"].forEach(id=>document.getElementById(id).hidden=id!==panel);document.getElementById("connection").hidden=panel==="home";}
+function showTV(){showPanel("tv");}
+function showSomfy(){showPanel("somfy");}
+function showHome(){showPanel("home");}
 let client;
 const el = id => document.getElementById(id);
-const buttons = document.querySelectorAll("[data-cmd]");
+const buttons = document.querySelectorAll("[data-cmd], [data-awning]");
 
 function status(text, connected) {
   el("status").textContent = text;
   el("status").style.color =
     connected ? "#4ade80" : "#ffb74d";
-  buttons.forEach(b => b.disabled = !connected);
+  el("somfyStatus").textContent = text;
+  buttons.forEach(b => b.disabled = !connected || (b.hasAttribute("data-awning") && el("user").value.trim() !== "SMART_HOME_MOBILE"));
 }
 
-el("host").value = localStorage.getItem("tv_host") || "";
-el("user").value = localStorage.getItem("tv_user") || "";
-el("pass").value = localStorage.getItem("tv_pass") || "";
+el("host").value = "x517af5f.aka.eu-central-1.emqxsl.com";
+el("host").readOnly = true;
+el("user").value = "SMART_HOME_MOBILE";
+el("user").readOnly = true;
+el("pass").value = localStorage.getItem("tv_user") === "SMART_HOME_MOBILE" ? (localStorage.getItem("tv_pass") || "") : "";
 el("remember").checked = !!el("pass").value;
 
 function connectRemote() {
@@ -205,9 +210,11 @@ function connectRemote() {
 buttons.forEach(button => {
   button.onclick = () => {
     if (client && client.connected) {
+      const action = button.dataset.awning;
+      if (action && el("user").value !== "SMART_HOME_MOBILE") return;
       client.publish(
-        "smarthome/tv/command",
-        button.dataset.cmd,
+        action ? "smarthome/somfy/command" : "smarthome/tv/command",
+        action ? JSON.stringify({action, timestamp: Math.floor(Date.now()/1000)}) : button.dataset.cmd,
         {qos: 0, retain: false}
       );
     }
