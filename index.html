@@ -73,10 +73,17 @@ details {
   border-radius: 12px;
 }
 summary { cursor: pointer; }
+[hidden]{display:none!important}
+.home-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:28px 0}
+.home-grid button,.home-grid a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:145px;border-radius:16px;color:white;text-decoration:none;font-size:18px;border:1px solid #485363;padding:12px}
+.home-grid small{font-size:15px;color:#dbeafe}
+.home-grid svg{width:48px;height:48px}
+.back{margin:0 0 12px;min-height:42px;font-size:16px}
 </style>
 </head>
 <body>
-<div class="remote">
+<div class="remote" id="home"><h1>SMART HOME</h1><div class="home-grid"><button style="background:#163b65" onclick="showTV()"><svg viewBox="0 0 48 48" fill="none" stroke="#7dd3fc" stroke-width="3"><rect x="4" y="7" width="40" height="28" rx="4"/><path d="M24 35v7m-12 0h24"/></svg>Τηλεόραση</button><a style="background:#145b56" href="intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.gree.ewpesmart;S.browser_fallback_url=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.gree.ewpesmart;end"><svg viewBox="0 0 48 48" fill="none" stroke="#99f6e4" stroke-width="3" stroke-linecap="round"><rect x="3" y="5" width="42" height="22" rx="5"/><path d="M10 20h28M13 32v9m11-9v12m11-12v9"/></svg>Κλιματιστικό<small>Toyotomi</small></a></div><p style="font-size:13px;color:#aab5c4">Αν δεν ανοίξει το Toyotomi, <a style="color:#99f6e4" href="https://play.google.com/store/apps/details?id=com.gree.ewpesmart">άνοιξε το Ewpe Smart μέσω Google Play</a>.</p></div>
+<div class="remote" id="tv" hidden><button class="back" onclick="showHome()">← Smart Home</button>
 <h1>SMART HOME</h1>
 <div>TV REMOTE</div>
 <div id="status">Αποσυνδεδεμένο</div>
@@ -125,6 +132,8 @@ summary { cursor: pointer; }
 </div>
 
 <script>
+function showTV(){document.getElementById("home").hidden=true;document.getElementById("tv").hidden=false;}
+function showHome(){document.getElementById("tv").hidden=true;document.getElementById("home").hidden=false;}
 let client;
 const el = id => document.getElementById(id);
 const buttons = document.querySelectorAll("[data-cmd]");
